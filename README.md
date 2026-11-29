@@ -4,19 +4,20 @@
 
 ### Glowing gradients. Tactile motion. A 3D board you can drag.
 
-*A sleek, animation-driven Flutter chess app concept, built as a UI/UX showcase.*
+*A sleek, animation-driven Flutter chess app for two players on one device, built as a UI/UX showcase.*
 
 <br/>
 
 [![Flutter](https://img.shields.io/badge/Flutter-3.x-02569B?style=for-the-badge&logo=flutter&logoColor=white)](https://flutter.dev)
 [![Dart](https://img.shields.io/badge/Dart-3.10-0175C2?style=for-the-badge&logo=dart&logoColor=white)](https://dart.dev)
 [![Platform](https://img.shields.io/badge/Android%20%7C%20iOS%20%7C%20Web%20%7C%20Desktop-3DDC84?style=for-the-badge)](#-getting-started)
-[![Status](https://img.shields.io/badge/Status-Concept%20%2F%20Demo-FFC107?style=for-the-badge)](#-overview)
+[![Release](https://img.shields.io/github/v/release/HammasT1/chess_setup?style=for-the-badge&color=FF4081)](https://github.com/HammasT1/chess_setup/releases/latest)
+[![Status](https://img.shields.io/badge/Status-Playable%20Concept-FFC107?style=for-the-badge)](#-overview)
 [![License: MIT](https://img.shields.io/badge/License-MIT-22C55E?style=for-the-badge)](LICENSE)
 
 ![Animations](https://img.shields.io/badge/✨_Animations-vanilla_Flutter-7B61FF?style=flat-square)
 ![Packages](https://img.shields.io/badge/📦_Animation_packages-zero-FF4081?style=flat-square)
-![State](https://img.shields.io/badge/🧠_State-StatefulWidget-lightgrey?style=flat-square)
+![State](https://img.shields.io/badge/🧠_State-ChangeNotifier-lightgrey?style=flat-square)
 ![Haptics](https://img.shields.io/badge/📳_Haptic-tap_feedback-orange?style=flat-square)
 
 <br/>
@@ -52,7 +53,7 @@
 
 ## ✨ Overview
 
-**Chess Concept** is a front-end showcase of a modern chess matchmaking app. It focuses on **polished motion design and UI craft**: staggered entrance animations, spring-like physics, gradient glows and haptic-backed tap feedback, all built with vanilla Flutter and **no animation packages**.
+**Chess Concept** is a showcase of a modern chess app where two people can play a full timed game on one device, from the first move to the result. It focuses on **polished motion design and UI craft**: staggered entrance animations, spring-like physics, gradient glows and haptic-backed tap feedback, all built with vanilla Flutter and **no animation packages**.
 
 > [!NOTE]
 > This is a UI/UX concept, built for design and animation practice. You can play legal moves for both sides on one device, but there is no computer opponent or multiplayer backend, and matchmaking is simulated.
@@ -63,9 +64,23 @@
 
 <div align="center">
 
-<img src="assets/chess_setup.gif" alt="Chess Concept app demo" width="300" />
+<img src="assets/chess_setup.gif" alt="Choosing a friend, tilting the 3D board, playing to checkmate and starting a rematch" width="300" />
+
+<sub>Choose a friend → tilt the board → play to checkmate → rematch</sub>
 
 </div>
+
+<br/>
+
+## 🆕 What's New in v1.1.0
+
+- **Legal moves:** tap to move, with castling, en passant and promotion
+- **Animated moves:** pieces slide and lift, captured pieces fade, and a king in check pulses red
+- **Chess clocks:** five minutes per side, switching after every move
+- **Game endings:** checkmate, draws and timeouts, with an animated result screen and **Rematch**
+- **Clearer pieces:** a bundled chess font replaces the system symbols, so pawns no longer appear as emoji on Android
+
+📦 Android APKs are on the [Releases](https://github.com/HammasT1/chess_setup/releases) page.
 
 <br/>
 
@@ -196,8 +211,9 @@ cd chess_setup
 # Install dependencies
 flutter pub get
 
-# Check for issues
+# Check for issues and run the tests
 flutter analyze
+flutter test
 
 # Run on a connected device or emulator
 flutter run
@@ -240,6 +256,11 @@ All shared colours, gradients and reusable glow-shadow helpers live in [`lib/con
 ## 🗺️ Roadmap
 
 - [x] Real chess move validation and legal-move highlighting
+- [x] Animated moves, captures and check
+- [x] Chess clocks, game endings and rematch
+- [ ] Computer opponent with difficulty levels (**Play with Custom**)
+- [ ] In-game menu with undo, resign and flip board
+- [ ] Move history and captured pieces
 - [ ] Multiplayer backend (WebSocket / Firebase) for live matches
 - [ ] Persistent player profiles and point history
 - [ ] Sound effects for moves, captures and check
