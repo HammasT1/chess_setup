@@ -64,6 +64,12 @@ flutter:
     - assets/images/
   #   - images/a_dot_ham.jpeg
 
+  # Six chess symbols from Noto Sans Symbols 2. See assets/fonts/OFL.txt.
+  fonts:
+    - family: ChessPieces
+      fonts:
+        - asset: assets/fonts/ChessPieces.ttf
+
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images
 

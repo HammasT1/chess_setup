@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 import '../constants.dart';
-import '../model/chess_piece.dart';
-import 'chess_piece_glyph.dart';
 
 class ChessSquare extends StatelessWidget {
+  static const double size = 36;
+
   final bool isLight;
-  final ChessPiece? piece;
   final bool isSelected;
   final bool isLegalTarget;
   final bool isCaptureTarget;
@@ -14,7 +13,6 @@ class ChessSquare extends StatelessWidget {
   const ChessSquare({
     super.key,
     required this.isLight,
-    required this.piece,
     required this.isSelected,
     required this.isLegalTarget,
     required this.isCaptureTarget,
@@ -23,7 +21,6 @@ class ChessSquare extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final piece = this.piece;
     final baseColor = isLight ? AppColors.boardLight : AppColors.boardDark;
 
     return GestureDetector(
@@ -31,18 +28,14 @@ class ChessSquare extends StatelessWidget {
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
-        width: 36,
-        height: 36,
+        width: size,
+        height: size,
         color: isSelected
             ? Color.lerp(baseColor, AppColors.primaryPurple, 0.65)
             : baseColor,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            if (piece != null) ChessPieceGlyph(piece: piece),
-            if (isLegalTarget) _MoveMarker(isCapture: isCaptureTarget),
-          ],
-        ),
+        child: isLegalTarget
+            ? Center(child: _MoveMarker(isCapture: isCaptureTarget))
+            : null,
       ),
     );
   }

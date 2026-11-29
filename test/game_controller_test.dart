@@ -141,4 +141,57 @@ void main() {
       expect(game.isWhiteTurn, isTrue);
     });
   });
+
+  group('last move', () {
+    test('describes a normal move and a capture', () {
+      final game = GameController();
+      expect(game.lastMove, isNull);
+      play(game, ['e2', 'e4']);
+      expect((game.lastMove?.from, game.lastMove?.to), ('e2', 'e4'));
+      expect(game.lastMove?.capturedSquare, isNull);
+      play(game, ['d7', 'd5', 'e4', 'd5']);
+      expect(game.lastMove?.capturedSquare, 'd5');
+      expect(game.lastMove?.captured?.isWhite, isFalse);
+    });
+
+    test('places an en passant capture beside the pawn, for both sides', () {
+      final white = GameController(fen: '7k/8/8/3pP3/8/8/8/K7 w - d6 0 1');
+      play(white, ['e5', 'd6']);
+      expect(white.lastMove?.capturedSquare, 'd5');
+      expect(white.lastMove?.captured?.isWhite, isFalse);
+
+      final black = GameController(fen: '7k/8/8/8/3pP3/8/8/K7 b - e3 0 1');
+      play(black, ['d4', 'e3']);
+      expect(black.lastMove?.capturedSquare, 'e4');
+      expect(black.lastMove?.captured?.isWhite, isTrue);
+    });
+
+    test('includes the rook when castling', () {
+      const position = 'r3k2r/8/8/8/8/8/8/R3K2R';
+      final white = GameController(fen: '$position w KQkq - 0 1');
+      play(white, ['e1', 'g1']);
+      expect((white.lastMove?.rookFrom, white.lastMove?.rookTo), ('h1', 'f1'));
+
+      final black = GameController(fen: '$position b KQkq - 0 1');
+      play(black, ['e8', 'c8']);
+      expect((black.lastMove?.rookFrom, black.lastMove?.rookTo), ('a8', 'd8'));
+    });
+
+    test('keeps the pawn as the moving piece when promoting', () {
+      final game = GameController(fen: '1r5k/P7/8/8/8/8/8/K7 w - - 0 1');
+      play(game, ['a7', 'b8']);
+      game.promote(PieceType.queen);
+      expect(game.lastMove?.piece.type, PieceType.pawn);
+      expect(game.lastMove?.captured?.type, PieceType.rook);
+    });
+  });
+
+  test('reports which king is in check', () {
+    final game = GameController(fen: '4k3/8/8/8/8/8/8/K6R w - - 0 1');
+    expect(game.checkedKingSquare, isNull);
+    play(game, ['h1', 'h8']);
+    expect(game.checkedKingSquare, 'e8');
+    play(game, ['e8', 'e7']);
+    expect(game.checkedKingSquare, isNull);
+  });
 }

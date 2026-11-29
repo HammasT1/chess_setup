@@ -106,6 +106,7 @@
 | 🎲 | **Animated matchmaking** | Opponents cycle with combined fade and scale transitions before settling on a match |
 | ♟️ | **Interactive 3D board** | Drag to tilt and rotate the board in 3D space; on release it springs back to a resting angle |
 | ✅ | **Legal moves** | Tap a piece to see its legal moves, with glowing dots for moves and rings for captures. Includes castling, en passant and a promotion picker |
+| 🎬 | **Animated moves** | Pieces slide and lift above their shadow, captures shrink and fade, castling moves both pieces, and a king in check pulses red |
 | ⏱️ | **Live countdown timers** | Per-second digit changes animate with a smooth fade and slide instead of hard-cutting |
 | 🧩 | **Reusable widgets** | Small, composable pieces (`PlayCard`, `FadeSlideWrapper`, `TapScale`, `ChessBoardGrid`, `ChessSquare`, …) instead of one monolithic screen |
 
@@ -126,7 +127,7 @@
 |:--|:--|
 | **Framework** | [Flutter](https://flutter.dev) (SDK `^3.10.7`) |
 | **Language** | Dart |
-| **Fonts** | [google_fonts](https://pub.dev/packages/google_fonts) (Poppins) |
+| **Fonts** | [google_fonts](https://pub.dev/packages/google_fonts) (Poppins), plus bundled chess symbols from Noto Sans Symbols 2 ([OFL 1.1](assets/fonts/OFL.txt)) |
 | **Icons** | Cupertino Icons and Material Icons |
 | **Chess rules** | [chess](https://pub.dev/packages/chess) (MIT) |
 | **Animations** | Built-in Flutter APIs only: `AnimationController`, `AnimatedBuilder`, `AnimatedSwitcher`, `AnimatedContainer` / `AnimatedPositioned`, `CurvedAnimation`. No third-party animation packages |
@@ -146,6 +147,7 @@ lib/
 │   ├── opponent_data.dart        # Sample opponent pool for matchmaking
 │   └── player_data.dart          # Current user + friends list
 ├── model/
+│   ├── board_move.dart           # A played move, as the board animates it
 │   ├── chess_piece.dart          # Piece types and glyphs
 │   ├── opponent.dart
 │   └── player.dart
@@ -154,9 +156,11 @@ lib/
 │   ├── matchmaking_screen.dart   # Opponent search & reveal animation
 │   └── game_screen.dart          # Live game view with timers + 3D board
 └── widgets/
+    ├── check_pulse.dart          # Pulsing red glow for a king in check
     ├── chess_board_3d.dart       # Draggable 3D board wrapper (rotation + spring-back)
     ├── chess_board_grid.dart     # 8x8 board layout & frame
     ├── chess_piece_glyph.dart    # Styled piece glyph
+    ├── chess_piece_layer.dart    # Pieces above the board + move animations
     ├── chess_square.dart         # Tappable square + move markers
     ├── fade_slide_wrapper.dart   # Reusable fade + translate entrance animation
     ├── game_top_bar.dart         # In-game back/menu bar

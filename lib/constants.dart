@@ -12,6 +12,7 @@ class AppColors {
   static const Color offlineRed = Color(0xFFEF4444);
   static const Color offlineGray = Color(0xFF9CA3AF);
   static const Color vsPink = Color(0xFFFF4081);
+  static const Color checkRed = Color(0xFFFF2D2D);
   static const Color boardLight = Color(0xFFEEEED2);
   static const Color boardDark = Color(0xFF769656);
   static const Color boardFrame = Color(0xFF5C3A1E);

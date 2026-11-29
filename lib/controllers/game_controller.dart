@@ -1,5 +1,6 @@
 import 'package:chess/chess.dart' as chess;
 import 'package:flutter/foundation.dart';
+import '../model/board_move.dart';
 import '../model/chess_piece.dart';
 
 /// Holds the state of one chess game and turns square taps into legal moves.
@@ -10,6 +11,12 @@ class GameController extends ChangeNotifier {
   /// Starts from [fen], or from the standard position when it is omitted.
   GameController({String? fen})
     : _game = fen == null ? chess.Chess() : chess.Chess.fromFEN(fen);
+
+  /// Every square from a8 to h1, in the order the board is drawn.
+  static final List<String> squares = List.unmodifiable([
+    for (var rank = 8; rank >= 1; rank--)
+      for (final file in 'abcdefgh'.split('')) '$file$rank',
+  ]);
 
   static const List<PieceType> promotionChoices = [
     PieceType.queen,
@@ -22,6 +29,7 @@ class GameController extends ChangeNotifier {
   String? _selectedSquare;
   List<chess.Move> _selectedMoves = const [];
   String? _promotionSquare;
+  BoardMove? _lastMove;
 
   bool get isWhiteTurn => _game.turn == chess.Color.WHITE;
 
@@ -29,6 +37,14 @@ class GameController extends ChangeNotifier {
 
   /// The square a pawn is about to promote on, while a piece is being chosen.
   String? get promotionSquare => _promotionSquare;
+
+  /// The most recent move. Each move is a new object, even if it repeats an
+  /// earlier one, so the board can tell when to animate.
+  BoardMove? get lastMove => _lastMove;
+
+  /// The square of the king in check, or null if there is no check.
+  String? get checkedKingSquare =>
+      _game.in_check ? chess.Chess.algebraic(_game.kings[_game.turn]) : null;
 
   ChessPiece? pieceAt(String square) {
     final piece = _game.get(square);
@@ -103,9 +119,44 @@ class GameController extends ChangeNotifier {
   }
 
   void _play(chess.Move move) {
+    _lastMove = _describe(move);
     _game.make_move(move);
     _clearSelection();
     notifyListeners();
+  }
+
+  /// Must run before [move] is made, while its pieces are still in place.
+  BoardMove _describe(chess.Move move) {
+    final from = move.fromAlgebraic;
+    final to = move.toAlgebraic;
+    final rank = from[1];
+    final isEnPassant = move.flags & chess.Chess.BITS_EP_CAPTURE != 0;
+    final isKingside = move.flags & chess.Chess.BITS_KSIDE_CASTLE != 0;
+    final isQueenside = move.flags & chess.Chess.BITS_QSIDE_CASTLE != 0;
+
+    String? capturedSquare;
+    if (move.captured != null) {
+      // An en passant pawn is beside the capturing pawn, not on its target.
+      capturedSquare = isEnPassant ? '${to[0]}$rank' : to;
+    }
+
+    return BoardMove(
+      from: from,
+      to: to,
+      piece: pieceAt(from)!,
+      captured: capturedSquare == null ? null : pieceAt(capturedSquare),
+      capturedSquare: capturedSquare,
+      rookFrom: isKingside
+          ? 'h$rank'
+          : isQueenside
+          ? 'a$rank'
+          : null,
+      rookTo: isKingside
+          ? 'f$rank'
+          : isQueenside
+          ? 'd$rank'
+          : null,
+    );
   }
 
   void _clearSelection() {
