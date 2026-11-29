@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import '../controllers/game_controller.dart';
 import 'chess_board_grid.dart';
+import 'promotion_picker.dart';
 
 class ChessBoard3D extends StatefulWidget {
-  const ChessBoard3D({super.key});
+  final GameController controller;
+
+  const ChessBoard3D({super.key, required this.controller});
 
   @override
   State<ChessBoard3D> createState() => ChessBoard3DState();
@@ -23,30 +28,8 @@ class ChessBoard3DState extends State<ChessBoard3D>
   static const double _restRotationX = 0.55;
   static const double _restRotationY = 0.0;
 
-  static const String wKing = '♔';
-  static const String wQueen = '♕';
-  static const String wRook = '♖';
-  static const String wBishop = '♗';
-  static const String wKnight = '♘';
-  static const String wPawn = '♙';
-
-  static const String bKing = '♚';
-  static const String bQueen = '♛';
-  static const String bRook = '♜';
-  static const String bBishop = '♝';
-  static const String bKnight = '♞';
-  static const String bPawn = '♟';
-
-  final List<List<String>> board = [
-    [bRook, bKnight, bBishop, bQueen, bKing, bBishop, bKnight, bRook],
-    [bPawn, bPawn, bPawn, bPawn, bPawn, bPawn, bPawn, bPawn],
-    ['', '', '', '', '', '', '', ''],
-    ['', '', '', '', '', '', '', ''],
-    ['', '', '', '', '', '', '', ''],
-    ['', '', '', '', '', '', '', ''],
-    [wPawn, wPawn, wPawn, wPawn, wPawn, wPawn, wPawn, wPawn],
-    [wRook, wKnight, wBishop, wQueen, wKing, wBishop, wKnight, wRook],
-  ];
+  // Below 90 degrees, so the board never flips over and mirrors its squares.
+  static const double _maxRotation = 1.2;
 
   @override
   void initState() {
@@ -82,7 +65,28 @@ class ChessBoard3DState extends State<ChessBoard3D>
     super.dispose();
   }
 
+  Future<void> _onSquareTap(String square) async {
+    final controller = widget.controller;
+    if (!controller.tapSquare(square)) return;
+    HapticFeedback.selectionClick();
+    if (controller.promotionSquare == null) return;
+
+    final choice = await showPromotionPicker(
+      context,
+      isWhite: controller.isWhiteTurn,
+    );
+    if (!mounted) return;
+    if (choice == null) {
+      controller.cancelPromotion();
+    } else {
+      controller.promote(choice);
+    }
+  }
+
   void _settleBoard() {
+    // A tap on a square also cancels the pan, usually with the board at rest.
+    if (rotationX == _restRotationX && rotationY == _restRotationY) return;
+
     _settleRotationX = Tween<double>(begin: rotationX, end: _restRotationX)
         .animate(
           CurvedAnimation(
@@ -118,15 +122,24 @@ class ChessBoard3DState extends State<ChessBoard3D>
           setState(() {
             rotationY += details.delta.dx * 0.008;
             rotationX -= details.delta.dy * 0.008;
-            rotationX = rotationX.clamp(-1.2, 1.2);
+            rotationX = rotationX.clamp(-_maxRotation, _maxRotation);
+            rotationY = rotationY.clamp(-_maxRotation, _maxRotation);
           });
         },
         onPanEnd: (_) => _settleBoard(),
         onPanCancel: _settleBoard,
-        child: ChessBoardGrid(
-          board: board,
-          rotationX: rotationX,
-          rotationY: rotationY,
+        // Perspective draws the near edge wider than the board's layout box.
+        // Center fills the available space so taps there still register.
+        child: Center(
+          child: ListenableBuilder(
+            listenable: widget.controller,
+            builder: (context, _) => ChessBoardGrid(
+              controller: widget.controller,
+              onSquareTap: _onSquareTap,
+              rotationX: rotationX,
+              rotationY: rotationY,
+            ),
+          ),
         ),
       ),
     );

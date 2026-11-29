@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../constants.dart';
+import '../controllers/game_controller.dart';
 import '../data/player_data.dart';
 import '../model/player.dart';
 import '../widgets/chess_board_3d.dart';
@@ -18,6 +19,7 @@ class GameScreen extends StatefulWidget {
 
 class _GameScreenState extends State<GameScreen>
     with SingleTickerProviderStateMixin {
+  final GameController _gameController = GameController();
   late AnimationController _fadeController;
   late Animation<double> _fadeAnimation;
 
@@ -51,6 +53,7 @@ class _GameScreenState extends State<GameScreen>
 
   @override
   void dispose() {
+    _gameController.dispose();
     _fadeController.dispose();
     _timer?.cancel();
     super.dispose();
@@ -161,11 +164,11 @@ class _GameScreenState extends State<GameScreen>
                     ],
                   ),
                 ),
-                const Expanded(
+                Expanded(
                   child: Center(
                     child: Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 16),
-                      child: ChessBoard3D(),
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: ChessBoard3D(controller: _gameController),
                     ),
                   ),
                 ),

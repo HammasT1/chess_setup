@@ -55,7 +55,7 @@
 **Chess Concept** is a front-end showcase of a modern chess matchmaking app. It focuses on **polished motion design and UI craft**: staggered entrance animations, spring-like physics, gradient glows and haptic-backed tap feedback, all built with vanilla Flutter and **no animation packages**.
 
 > [!NOTE]
-> This is a UI/UX concept, not a functional chess engine. There is no move validation and no multiplayer backend. It was built for design and animation practice.
+> This is a UI/UX concept, built for design and animation practice. You can play legal moves for both sides on one device, but there is no computer opponent or multiplayer backend, and matchmaking is simulated.
 
 <br/>
 
@@ -89,7 +89,7 @@
     </td>
     <td width="50%" valign="top">
       <h3>♟️ Game</h3>
-      A draggable, tilting 3D chess board with live per-second countdown timers for both players.
+      A draggable, tilting 3D chess board with tap-to-move legal moves, plus a countdown timer display for each player.
     </td>
   </tr>
 </table>
@@ -105,6 +105,7 @@
 | 🌀 | **Layout-morphing home** | One screen reflows between "Home" and "Battle with Friends" using `AnimatedPositioned` and `AnimatedOpacity` |
 | 🎲 | **Animated matchmaking** | Opponents cycle with combined fade and scale transitions before settling on a match |
 | ♟️ | **Interactive 3D board** | Drag to tilt and rotate the board in 3D space; on release it springs back to a resting angle |
+| ✅ | **Legal moves** | Tap a piece to see its legal moves, with glowing dots for moves and rings for captures. Includes castling, en passant and a promotion picker |
 | ⏱️ | **Live countdown timers** | Per-second digit changes animate with a smooth fade and slide instead of hard-cutting |
 | 🧩 | **Reusable widgets** | Small, composable pieces (`PlayCard`, `FadeSlideWrapper`, `TapScale`, `ChessBoardGrid`, `ChessSquare`, …) instead of one monolithic screen |
 
@@ -127,8 +128,9 @@
 | **Language** | Dart |
 | **Fonts** | [google_fonts](https://pub.dev/packages/google_fonts) (Poppins) |
 | **Icons** | Cupertino Icons and Material Icons |
+| **Chess rules** | [chess](https://pub.dev/packages/chess) (MIT) |
 | **Animations** | Built-in Flutter APIs only: `AnimationController`, `AnimatedBuilder`, `AnimatedSwitcher`, `AnimatedContainer` / `AnimatedPositioned`, `CurvedAnimation`. No third-party animation packages |
-| **State management** | Local `StatefulWidget` state, with no external state library |
+| **State management** | Local `StatefulWidget` state, plus a `ChangeNotifier` (`GameController`) for the game. No external state library |
 
 <br/>
 
@@ -138,10 +140,13 @@
 lib/
 ├── main.dart                     # App entry point & theme
 ├── constants.dart                # Colors, gradients, and shadow helpers
+├── controllers/
+│   └── game_controller.dart      # Game state, selection and legal moves
 ├── data/
 │   ├── opponent_data.dart        # Sample opponent pool for matchmaking
 │   └── player_data.dart          # Current user + friends list
 ├── model/
+│   ├── chess_piece.dart          # Piece types and glyphs
 │   ├── opponent.dart
 │   └── player.dart
 ├── screens/
@@ -151,12 +156,14 @@ lib/
 └── widgets/
     ├── chess_board_3d.dart       # Draggable 3D board wrapper (rotation + spring-back)
     ├── chess_board_grid.dart     # 8x8 board layout & frame
-    ├── chess_square.dart         # Single square + piece glyph
+    ├── chess_piece_glyph.dart    # Styled piece glyph
+    ├── chess_square.dart         # Tappable square + move markers
     ├── fade_slide_wrapper.dart   # Reusable fade + translate entrance animation
     ├── game_top_bar.dart         # In-game back/menu bar
     ├── play_card.dart            # "Play with Random" / "Play with Custom" cards
     ├── play_with_friend_card.dart
     ├── points_badge_bar.dart     # Top points chip + grid icon
+    ├── promotion_picker.dart     # Animated pawn promotion dialog
     └── tap_scale.dart            # Reusable press-scale + haptic tap wrapper
 ```
 
@@ -222,7 +229,7 @@ All shared colours, gradients and reusable glow-shadow helpers live in [`lib/con
 
 ## 🗺️ Roadmap
 
-- [ ] Real chess move validation and legal-move highlighting
+- [x] Real chess move validation and legal-move highlighting
 - [ ] Multiplayer backend (WebSocket / Firebase) for live matches
 - [ ] Persistent player profiles and point history
 - [ ] Sound effects for moves, captures and check

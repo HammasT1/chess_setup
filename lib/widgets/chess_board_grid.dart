@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
 import '../constants.dart';
+import '../controllers/game_controller.dart';
 import 'chess_square.dart';
 
 class ChessBoardGrid extends StatelessWidget {
-  final List<List<String>> board;
+  final GameController controller;
+  final ValueChanged<String> onSquareTap;
   final double rotationX;
   final double rotationY;
 
   const ChessBoardGrid({
     super.key,
-    required this.board,
+    required this.controller,
+    required this.onSquareTap,
     required this.rotationX,
     required this.rotationY,
   });
@@ -59,8 +62,16 @@ class ChessBoardGrid extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: List.generate(8, (col) {
                         final isLight = (row + col) % 2 == 0;
-                        final piece = board[row][col];
-                        return ChessSquare(isLight: isLight, piece: piece);
+                        final square = '${'abcdefgh'[col]}${8 - row}';
+                        return ChessSquare(
+                          key: ValueKey(square),
+                          isLight: isLight,
+                          piece: controller.pieceAt(square),
+                          isSelected: controller.selectedSquare == square,
+                          isLegalTarget: controller.isLegalTarget(square),
+                          isCaptureTarget: controller.isCaptureTarget(square),
+                          onTap: () => onSquareTap(square),
+                        );
                       }),
                     );
                   }),
