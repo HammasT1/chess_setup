@@ -4,8 +4,11 @@ import 'package:google_fonts/google_fonts.dart';
 import '../constants.dart';
 import '../controllers/game_controller.dart';
 import '../data/player_data.dart';
+import '../model/game_result.dart';
 import '../model/player.dart';
 import '../widgets/chess_board_3d.dart';
+import '../widgets/chess_clock_display.dart';
+import '../widgets/game_result_overlay.dart';
 import '../widgets/game_top_bar.dart';
 
 class GameScreen extends StatefulWidget {
@@ -23,10 +26,11 @@ class _GameScreenState extends State<GameScreen>
   late AnimationController _fadeController;
   late Animation<double> _fadeAnimation;
 
-  int _playerTimeSeconds = 300;
-  int _opponentTimeSeconds = 300;
-  Timer? _timer;
-  final bool _isPlayerTurn = true;
+  // Leaves time to see the final move before the result covers the board.
+  static const Duration _resultDelay = Duration(milliseconds: 1200);
+
+  GameResult? _shownResult;
+  Timer? _resultTimer;
 
   @override
   void initState() {
@@ -40,218 +44,171 @@ class _GameScreenState extends State<GameScreen>
       curve: Curves.easeOut,
     );
 
-    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      setState(() {
-        if (_isPlayerTurn) {
-          if (_playerTimeSeconds > 0) _playerTimeSeconds--;
-        } else {
-          if (_opponentTimeSeconds > 0) _opponentTimeSeconds--;
-        }
-      });
-    });
+    _gameController
+      ..addListener(_onGameChanged)
+      ..start();
   }
 
   @override
   void dispose() {
+    _resultTimer?.cancel();
     _gameController.dispose();
     _fadeController.dispose();
-    _timer?.cancel();
     super.dispose();
   }
 
-  String _formatTime(int seconds) {
-    final m = seconds ~/ 60;
-    final s = seconds % 60;
-    return '${m.toString()}:${s.toString().padLeft(2, '0')}';
-  }
-
-  Widget _animatedTime(int seconds, {required TextStyle style}) {
-    return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 250),
-      transitionBuilder: (child, animation) => FadeTransition(
-        opacity: animation,
-        child: SlideTransition(
-          position: Tween<Offset>(
-            begin: const Offset(0, 0.35),
-            end: Offset.zero,
-          ).animate(animation),
-          child: child,
-        ),
-      ),
-      child: Text(_formatTime(seconds), key: ValueKey(seconds), style: style),
+  void _onGameChanged() {
+    final result = _gameController.result;
+    _resultTimer?.cancel();
+    if (result == null) {
+      if (_shownResult != null) setState(() => _shownResult = null);
+      return;
+    }
+    _resultTimer = Timer(
+      _resultDelay,
+      () => setState(() => _shownResult = result),
     );
   }
 
+  void _goHome() => Navigator.of(context).popUntil((r) => r.isFirst);
+
   @override
   Widget build(BuildContext context) {
+    final result = _shownResult;
+
     return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(gradient: AppColors.darkBgGradient),
-        child: SafeArea(
-          child: FadeTransition(
-            opacity: _fadeAnimation,
-            child: Column(
-              children: [
-                GameTopBar(
-                  onBack: () =>
-                      Navigator.of(context).popUntil((r) => r.isFirst),
-                ),
-                const SizedBox(height: 16),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: Row(
-                    children: [
-                      CircleAvatar(
-                        radius: 20,
-                        backgroundImage: AssetImage(widget.opponent.avatar),
-                      ),
-                      const SizedBox(width: 12),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+      body: Stack(
+        children: [
+          Container(
+            decoration: const BoxDecoration(gradient: AppColors.darkBgGradient),
+            child: SafeArea(
+              child: FadeTransition(
+                opacity: _fadeAnimation,
+                child: Column(
+                  children: [
+                    GameTopBar(onBack: _goHome),
+                    const SizedBox(height: 16),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: Row(
                         children: [
-                          Text(
-                            widget.opponent.name,
-                            style: GoogleFonts.poppins(
-                              color: Colors.white,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                            ),
+                          CircleAvatar(
+                            radius: 20,
+                            backgroundImage: AssetImage(widget.opponent.avatar),
                           ),
-                          Row(
+                          const SizedBox(width: 12),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(widget.opponent.flag),
-                              const SizedBox(width: 4),
                               Text(
-                                widget.opponent.country,
+                                widget.opponent.name,
                                 style: GoogleFonts.poppins(
-                                  color: Colors.white54,
-                                  fontSize: 11,
+                                  color: Colors.white,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
                                 ),
+                              ),
+                              Row(
+                                children: [
+                                  Text(widget.opponent.flag),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    widget.opponent.country,
+                                    style: GoogleFonts.poppins(
+                                      color: Colors.white54,
+                                      fontSize: 11,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ],
                           ),
+                          const Spacer(),
+                          ChessClockDisplay(
+                            clock: _gameController.clock,
+                            isWhite: false,
+                          ),
                         ],
                       ),
-                      const Spacer(),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(
-                              Icons.access_time_rounded,
-                              color: Colors.white54,
-                              size: 16,
-                            ),
-                            const SizedBox(width: 8),
-                            _animatedTime(
-                              _opponentTimeSeconds,
-                              style: GoogleFonts.poppins(
-                                color: Colors.white,
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: Center(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: ChessBoard3D(controller: _gameController),
                     ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          gradient: AppColors.primaryGradient,
-                          borderRadius: BorderRadius.circular(8),
-                          boxShadow: AppColors.glow(
-                            AppColors.primaryPurple,
-                            blur: 16,
-                            opacity: 0.4,
-                            offset: const Offset(0, 4),
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(
-                              Icons.access_time_rounded,
-                              color: Colors.white,
-                              size: 18,
-                            ),
-                            const SizedBox(width: 8),
-                            _animatedTime(
-                              _playerTimeSeconds,
-                              style: GoogleFonts.poppins(
-                                color: Colors.white,
-                                fontSize: 16,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ],
+                    Expanded(
+                      child: Center(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: ChessBoard3D(controller: _gameController),
                         ),
                       ),
-                      const Spacer(),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: Row(
                         children: [
-                          Text(
-                            PlayerData.currentUser.name,
-                            style: GoogleFonts.poppins(
-                              color: Colors.white,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                            ),
+                          ChessClockDisplay(
+                            clock: _gameController.clock,
+                            isWhite: true,
                           ),
-                          Row(
+                          const Spacer(),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
-                              Text(PlayerData.currentUser.flag),
-                              const SizedBox(width: 4),
                               Text(
-                                PlayerData.currentUser.country,
+                                PlayerData.currentUser.name,
                                 style: GoogleFonts.poppins(
-                                  color: Colors.white54,
-                                  fontSize: 11,
+                                  color: Colors.white,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
                                 ),
+                              ),
+                              Row(
+                                children: [
+                                  Text(PlayerData.currentUser.flag),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    PlayerData.currentUser.country,
+                                    style: GoogleFonts.poppins(
+                                      color: Colors.white54,
+                                      fontSize: 11,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ],
                           ),
+                          const SizedBox(width: 12),
+                          CircleAvatar(
+                            radius: 20,
+                            backgroundImage: AssetImage(
+                              PlayerData.currentUser.avatar,
+                            ),
+                          ),
                         ],
                       ),
-                      const SizedBox(width: 12),
-                      CircleAvatar(
-                        radius: 20,
-                        backgroundImage: AssetImage(
-                          PlayerData.currentUser.avatar,
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(height: 24),
+                  ],
                 ),
-                const SizedBox(height: 24),
-              ],
+              ),
             ),
           ),
-        ),
+          Positioned.fill(
+            // Stops the buttons being tapped again while the overlay fades out.
+            child: IgnorePointer(
+              ignoring: result == null,
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 300),
+                child: result == null
+                    ? const SizedBox.shrink()
+                    : GameResultOverlay(
+                        result: result,
+                        white: PlayerData.currentUser,
+                        black: widget.opponent,
+                        onRematch: _gameController.restart,
+                        onHome: _goHome,
+                      ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

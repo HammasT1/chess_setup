@@ -89,7 +89,7 @@
     </td>
     <td width="50%" valign="top">
       <h3>♟️ Game</h3>
-      A draggable, tilting 3D chess board with tap-to-move legal moves, plus a countdown timer display for each player.
+      A draggable, tilting 3D chess board with tap-to-move legal moves, chess clocks that switch after each move, and an animated result screen.
     </td>
   </tr>
 </table>
@@ -107,7 +107,8 @@
 | ♟️ | **Interactive 3D board** | Drag to tilt and rotate the board in 3D space; on release it springs back to a resting angle |
 | ✅ | **Legal moves** | Tap a piece to see its legal moves, with glowing dots for moves and rings for captures. Includes castling, en passant and a promotion picker |
 | 🎬 | **Animated moves** | Pieces slide and lift above their shadow, captures shrink and fade, castling moves both pieces, and a king in check pulses red |
-| ⏱️ | **Live countdown timers** | Per-second digit changes animate with a smooth fade and slide instead of hard-cutting |
+| 🏁 | **Game endings** | Detects checkmate, stalemate, insufficient material, threefold repetition, the fifty-move rule and timeouts, then offers **Rematch** or **Home** |
+| ⏱️ | **Chess clocks** | Five minutes per side. The running clock glows and turns red when time is low, and per-second digit changes animate with a smooth fade and slide instead of hard-cutting |
 | 🧩 | **Reusable widgets** | Small, composable pieces (`PlayCard`, `FadeSlideWrapper`, `TapScale`, `ChessBoardGrid`, `ChessSquare`, …) instead of one monolithic screen |
 
 <br/>
@@ -130,8 +131,9 @@
 | **Fonts** | [google_fonts](https://pub.dev/packages/google_fonts) (Poppins), plus bundled chess symbols from Noto Sans Symbols 2 ([OFL 1.1](assets/fonts/OFL.txt)) |
 | **Icons** | Cupertino Icons and Material Icons |
 | **Chess rules** | [chess](https://pub.dev/packages/chess) (MIT) |
+| **Timekeeping** | [clock](https://pub.dev/packages/clock), for testable clocks |
 | **Animations** | Built-in Flutter APIs only: `AnimationController`, `AnimatedBuilder`, `AnimatedSwitcher`, `AnimatedContainer` / `AnimatedPositioned`, `CurvedAnimation`. No third-party animation packages |
-| **State management** | Local `StatefulWidget` state, plus a `ChangeNotifier` (`GameController`) for the game. No external state library |
+| **State management** | Local `StatefulWidget` state, plus `ChangeNotifier`s for the game (`GameController`) and its clocks (`ChessClock`). No external state library |
 
 <br/>
 
@@ -142,27 +144,31 @@ lib/
 ├── main.dart                     # App entry point & theme
 ├── constants.dart                # Colors, gradients, and shadow helpers
 ├── controllers/
-│   └── game_controller.dart      # Game state, selection and legal moves
+│   ├── chess_clock.dart          # Countdown for both sides
+│   └── game_controller.dart      # Game state, legal moves and endings
 ├── data/
 │   ├── opponent_data.dart        # Sample opponent pool for matchmaking
 │   └── player_data.dart          # Current user + friends list
 ├── model/
 │   ├── board_move.dart           # A played move, as the board animates it
 │   ├── chess_piece.dart          # Piece types and glyphs
+│   ├── game_result.dart          # Who won and why the game ended
 │   ├── opponent.dart
 │   └── player.dart
 ├── screens/
 │   ├── home_screen.dart          # Home + "Battle with Friends" morphing layout
 │   ├── matchmaking_screen.dart   # Opponent search & reveal animation
-│   └── game_screen.dart          # Live game view with timers + 3D board
+│   └── game_screen.dart          # Live game view with clocks, 3D board + result
 └── widgets/
     ├── check_pulse.dart          # Pulsing red glow for a king in check
     ├── chess_board_3d.dart       # Draggable 3D board wrapper (rotation + spring-back)
     ├── chess_board_grid.dart     # 8x8 board layout & frame
+    ├── chess_clock_display.dart  # One side's remaining time
     ├── chess_piece_glyph.dart    # Styled piece glyph
     ├── chess_piece_layer.dart    # Pieces above the board + move animations
     ├── chess_square.dart         # Tappable square + move markers
     ├── fade_slide_wrapper.dart   # Reusable fade + translate entrance animation
+    ├── game_result_overlay.dart  # Animated result with Rematch and Home
     ├── game_top_bar.dart         # In-game back/menu bar
     ├── play_card.dart            # "Play with Random" / "Play with Custom" cards
     ├── play_with_friend_card.dart

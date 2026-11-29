@@ -6,17 +6,18 @@ import '../model/chess_piece.dart';
 import 'chess_piece_glyph.dart';
 import 'tap_scale.dart';
 
-/// Asks which piece a pawn should become. Returns null if dismissed.
+/// Asks which piece a pawn should become. Returns null if dismissed, or if
+/// the promotion is called off, such as when time runs out.
 Future<PieceType?> showPromotionPicker(
-  BuildContext context, {
-  required bool isWhite,
-}) {
+  BuildContext context,
+  GameController controller,
+) {
   return showGeneralDialog<PieceType>(
     context: context,
     barrierDismissible: true,
     barrierLabel: 'Cancel promotion',
     transitionDuration: const Duration(milliseconds: 280),
-    pageBuilder: (_, _, _) => _PromotionPicker(isWhite: isWhite),
+    pageBuilder: (_, _, _) => _PromotionPicker(controller: controller),
     transitionBuilder: (_, animation, _, child) => FadeTransition(
       opacity: animation,
       child: ScaleTransition(
@@ -33,10 +34,38 @@ Future<PieceType?> showPromotionPicker(
   );
 }
 
-class _PromotionPicker extends StatelessWidget {
-  final bool isWhite;
+class _PromotionPicker extends StatefulWidget {
+  final GameController controller;
 
-  const _PromotionPicker({required this.isWhite});
+  const _PromotionPicker({required this.controller});
+
+  @override
+  State<_PromotionPicker> createState() => _PromotionPickerState();
+}
+
+class _PromotionPickerState extends State<_PromotionPicker> {
+  late final bool _isWhite = widget.controller.isWhiteTurn;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_closeIfCalledOff);
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_closeIfCalledOff);
+    super.dispose();
+  }
+
+  void _closeIfCalledOff() {
+    if (widget.controller.promotionSquare != null) return;
+    final route = ModalRoute.of(context);
+    // Already inactive when it is closing because the player chose a piece.
+    if (route != null && route.isActive) {
+      Navigator.of(context).removeRoute(route);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -80,7 +109,7 @@ class _PromotionPicker extends StatelessWidget {
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: ChessPieceGlyph(
-                            piece: ChessPiece(type, isWhite: isWhite),
+                            piece: ChessPiece(type, isWhite: _isWhite),
                             size: 36,
                           ),
                         ),

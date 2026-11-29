@@ -71,10 +71,7 @@ class ChessBoard3DState extends State<ChessBoard3D>
     HapticFeedback.selectionClick();
     if (controller.promotionSquare == null) return;
 
-    final choice = await showPromotionPicker(
-      context,
-      isWhite: controller.isWhiteTurn,
-    );
+    final choice = await showPromotionPicker(context, controller);
     if (!mounted) return;
     if (choice == null) {
       controller.cancelPromotion();

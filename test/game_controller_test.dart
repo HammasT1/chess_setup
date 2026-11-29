@@ -1,6 +1,7 @@
 import 'package:chess/chess.dart' as chess;
 import 'package:chess_concept/controllers/game_controller.dart';
 import 'package:chess_concept/model/chess_piece.dart';
+import 'package:chess_concept/model/game_result.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Set<String> targetsOf(GameController game) => {
@@ -193,5 +194,92 @@ void main() {
     expect(game.checkedKingSquare, 'e8');
     play(game, ['e8', 'e7']);
     expect(game.checkedKingSquare, isNull);
+  });
+
+  group('game endings', () {
+    const knightShuffle = ['g8', 'f6', 'g1', 'f3', 'f6', 'g8', 'f3', 'g1'];
+
+    test('checkmate ends the game for the side that gave it', () {
+      final game = GameController();
+      play(game, ['f2', 'f3', 'e7', 'e5', 'g2', 'g4', 'd8']);
+      expect(game.result, isNull);
+      play(game, ['h4']);
+      expect(game.result?.reason, GameEndReason.checkmate);
+      expect(game.result?.whiteWon, isFalse);
+      expect(game.tapSquare('e2'), isFalse);
+    });
+
+    test('stalemate is a draw', () {
+      final game = GameController(fen: '7k/5K2/8/6Q1/8/8/8/8 w - - 0 1');
+      play(game, ['g5', 'g6']);
+      expect(game.result?.reason, GameEndReason.stalemate);
+      expect(game.result?.isDraw, isTrue);
+    });
+
+    test('too little material is a draw', () {
+      final game = GameController(fen: 'k7/8/8/8/8/8/1p6/K7 w - - 0 1');
+      play(game, ['a1', 'b2']);
+      expect(game.result?.reason, GameEndReason.insufficientMaterial);
+
+      GameEndReason? reasonFor(String fen) =>
+          GameController(fen: fen).result?.reason;
+      expect(
+        reasonFor('k1b5/8/8/8/8/8/8/KB6 w - - 0 1'),
+        GameEndReason.insufficientMaterial,
+      );
+      expect(reasonFor('kb6/8/8/8/8/8/8/KB6 w - - 0 1'), isNull);
+    });
+
+    test('the third repetition is a draw, but the second is not', () {
+      final game = GameController();
+      const shuffle = ['g1', 'f3', 'g8', 'f6', 'f3', 'g1', 'f6', 'g8'];
+      play(game, shuffle);
+      expect(game.result, isNull);
+      play(game, shuffle);
+      expect(game.result?.reason, GameEndReason.threefoldRepetition);
+    });
+
+    test('repetition ignores an en passant square nobody can use', () {
+      final game = GameController();
+      play(game, ['e2', 'e4', ...knightShuffle]);
+      expect(game.result, isNull);
+      play(game, knightShuffle);
+      expect(game.result?.reason, GameEndReason.threefoldRepetition);
+    });
+
+    test('repetition counts a lost en passant capture as a change', () {
+      final game = GameController(fen: '4k1n1/8/8/8/3p4/8/4P3/4K1N1 w - - 0 1');
+      play(game, ['e2', 'e4', ...knightShuffle, ...knightShuffle]);
+      expect(game.result, isNull);
+    });
+
+    test('fifty moves without a capture or pawn move is a draw', () {
+      final game = GameController(fen: '4k3/8/8/8/8/8/8/R3K3 w - - 99 80');
+      play(game, ['a1', 'a2']);
+      expect(game.result?.reason, GameEndReason.fiftyMoveRule);
+
+      final pawn = GameController(fen: '4k3/8/8/8/8/8/P7/R3K3 w - - 99 80');
+      play(pawn, ['a2', 'a3']);
+      expect(pawn.result, isNull);
+    });
+
+    test('checkmate beats the fifty-move rule', () {
+      final game = GameController(fen: '6k1/5ppp/8/8/8/8/8/R3K3 w - - 99 80');
+      play(game, ['a1', 'a8']);
+      expect(game.result?.reason, GameEndReason.checkmate);
+      expect(game.result?.whiteWon, isTrue);
+    });
+
+    test('restarting clears the result and repetition history', () {
+      final game = GameController();
+      addTearDown(game.dispose);
+      play(game, ['e2', 'e4', ...knightShuffle, ...knightShuffle]);
+      expect(game.result, isNotNull);
+      game.restart();
+      expect(game.result, isNull);
+      expect(game.isWhiteTurn, isTrue);
+      play(game, ['e2', 'e4', ...knightShuffle]);
+      expect(game.result, isNull);
+    });
   });
 }

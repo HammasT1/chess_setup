@@ -2,15 +2,25 @@ import 'package:chess/chess.dart' as chess;
 import 'package:flutter/foundation.dart';
 import '../model/board_move.dart';
 import '../model/chess_piece.dart';
+import '../model/game_result.dart';
+import 'chess_clock.dart';
 
-/// Holds the state of one chess game and turns square taps into legal moves.
+/// Holds the state of one chess game, including its clock and result, and
+/// turns square taps into legal moves.
 ///
 /// Squares use algebraic names such as `e4`. The rules come from the `chess`
 /// package, which stays private to this class.
 class GameController extends ChangeNotifier {
   /// Starts from [fen], or from the standard position when it is omitted.
-  GameController({String? fen})
-    : _game = fen == null ? chess.Chess() : chess.Chess.fromFEN(fen);
+  ///
+  /// The clock stays stopped until [start] is called.
+  GameController({
+    String? fen,
+    Duration timePerSide = const Duration(minutes: 5),
+  }) : _initialFen = fen ?? chess.Chess.DEFAULT_POSITION {
+    clock = ChessClock(initialTime: timePerSide, onTimeout: _onTimeout);
+    _setUp();
+  }
 
   /// Every square from a8 to h1, in the order the board is drawn.
   static final List<String> squares = List.unmodifiable([
@@ -25,11 +35,17 @@ class GameController extends ChangeNotifier {
     PieceType.knight,
   ];
 
-  final chess.Chess _game;
+  final String _initialFen;
+  late final ChessClock clock;
+  late chess.Chess _game;
   String? _selectedSquare;
   List<chess.Move> _selectedMoves = const [];
   String? _promotionSquare;
   BoardMove? _lastMove;
+  GameResult? _result;
+
+  // One entry per position reached, for spotting threefold repetition.
+  final List<String> _positionKeys = [];
 
   bool get isWhiteTurn => _game.turn == chess.Color.WHITE;
 
@@ -41,6 +57,9 @@ class GameController extends ChangeNotifier {
   /// The most recent move. Each move is a new object, even if it repeats an
   /// earlier one, so the board can tell when to animate.
   BoardMove? get lastMove => _lastMove;
+
+  /// How the game ended, or null while it is still being played.
+  GameResult? get result => _result;
 
   /// The square of the king in check, or null if there is no check.
   String? get checkedKingSquare =>
@@ -65,12 +84,26 @@ class GameController extends ChangeNotifier {
     (move) => move.toAlgebraic == square && move.captured != null,
   );
 
+  /// Starts the clock for the side to move.
+  void start() {
+    if (_result == null) clock.start(isWhite: isWhiteTurn);
+  }
+
+  /// Sets up the starting position again with full clocks, and starts.
+  void restart() {
+    _setUp();
+    clock.reset();
+    start();
+    notifyListeners();
+  }
+
   /// Selects, deselects or moves depending on what is on [square].
   ///
   /// Promotions wait for [promote] or [cancelPromotion]. Returns whether the
   /// tap changed anything.
   bool tapSquare(String square) {
-    if (_promotionSquare != null) return false;
+    clock.sync();
+    if (_result != null || _promotionSquare != null) return false;
 
     if (isLegalTarget(square)) {
       final move = _selectedMoves.firstWhere((m) => m.toAlgebraic == square);
@@ -102,6 +135,8 @@ class GameController extends ChangeNotifier {
 
   /// Finishes the pending promotion with [type], one of [promotionChoices].
   void promote(PieceType type) {
+    // A timeout found here clears the pending promotion.
+    clock.sync();
     final square = _promotionSquare;
     if (square == null) return;
     _play(
@@ -122,7 +157,110 @@ class GameController extends ChangeNotifier {
     _lastMove = _describe(move);
     _game.make_move(move);
     _clearSelection();
+    _positionKeys.add(_positionKey());
+    _result = _findResult();
+    if (_result != null) {
+      clock.stop();
+    } else if (clock.isRunning) {
+      clock.start(isWhite: isWhiteTurn);
+    }
     notifyListeners();
+  }
+
+  void _setUp() {
+    _game = chess.Chess.fromFEN(_initialFen);
+    _clearSelection();
+    _lastMove = null;
+    _positionKeys
+      ..clear()
+      ..add(_positionKey());
+    _result = _findResult();
+  }
+
+  /// Checks for an ending on the board. Checkmate comes first because it
+  /// still counts when the same move would also complete a draw.
+  GameResult? _findResult() {
+    if (_game.generate_moves().isEmpty) {
+      return _game.in_check
+          ? GameResult.win(
+              byWhite: !isWhiteTurn,
+              reason: GameEndReason.checkmate,
+            )
+          : const GameResult.draw(GameEndReason.stalemate);
+    }
+    if (_game.insufficient_material) {
+      return const GameResult.draw(GameEndReason.insufficientMaterial);
+    }
+    final current = _positionKeys.last;
+    if (_positionKeys.where((key) => key == current).length >= 3) {
+      return const GameResult.draw(GameEndReason.threefoldRepetition);
+    }
+    // Counted in single moves, so 100 is fifty by each side.
+    if (_game.half_moves >= 100) {
+      return const GameResult.draw(GameEndReason.fiftyMoveRule);
+    }
+    return null;
+  }
+
+  /// Identifies a position by its pieces, side to move, castling rights and
+  /// any en passant capture.
+  ///
+  /// FEN, and so the package's own repetition check, names the en passant
+  /// square after every double pawn move. The rules only count it when the
+  /// capture is legal, so it is dropped here otherwise.
+  String _positionKey() {
+    final fields = _game.fen.split(' ').sublist(0, 4);
+    final canCaptureEnPassant =
+        fields[3] != '-' &&
+        _game.generate_moves().any(
+          (move) => move.flags & chess.Chess.BITS_EP_CAPTURE != 0,
+        );
+    if (!canCaptureEnPassant) fields[3] = '-';
+    return fields.join(' ');
+  }
+
+  void _onTimeout(bool whiteRanOut) {
+    _clearSelection();
+    _result = _canCheckmate(isWhite: !whiteRanOut)
+        ? GameResult.win(byWhite: !whiteRanOut, reason: GameEndReason.timeout)
+        : const GameResult.draw(GameEndReason.timeoutWithoutMatingMaterial);
+    notifyListeners();
+  }
+
+  /// Whether a side's pieces could give checkmate, even if only with the
+  /// opponent's help. Without that, running out of time is a draw.
+  bool _canCheckmate({required bool isWhite}) {
+    final own = <PieceType>[];
+    final opposing = <PieceType>[];
+    final bishopSquareColors = <int>{};
+    for (final (index, square) in squares.indexed) {
+      final piece = pieceAt(square);
+      if (piece == null || piece.type == PieceType.king) continue;
+      (piece.isWhite == isWhite ? own : opposing).add(piece.type);
+      if (piece.type == PieceType.bishop) {
+        bishopSquareColors.add((index ~/ 8 + index % 8) % 2);
+      }
+    }
+
+    if (own.isEmpty) return false;
+    if (own.any(
+      (type) =>
+          type == PieceType.pawn ||
+          type == PieceType.rook ||
+          type == PieceType.queen,
+    )) {
+      return true;
+    }
+    if (own.contains(PieceType.knight)) {
+      // A lone knight can only mate if an opposing piece other than a queen
+      // blocks the king's escape.
+      return own.length > 1 || opposing.any((type) => type != PieceType.queen);
+    }
+    // Only bishops. If every bishop is on one square colour, mate needs an
+    // opposing pawn or knight to block the squares of the other colour.
+    return bishopSquareColors.length > 1 ||
+        opposing.contains(PieceType.pawn) ||
+        opposing.contains(PieceType.knight);
   }
 
   /// Must run before [move] is made, while its pieces are still in place.
@@ -163,5 +301,11 @@ class GameController extends ChangeNotifier {
     _selectedSquare = null;
     _selectedMoves = const [];
     _promotionSquare = null;
+  }
+
+  @override
+  void dispose() {
+    clock.dispose();
+    super.dispose();
   }
 }

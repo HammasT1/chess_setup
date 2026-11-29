@@ -307,4 +307,104 @@ void main() {
       expect(opacity(tester), 1);
     });
   });
+
+  testWidgets('running out of time closes the promotion picker', (
+    tester,
+  ) async {
+    final game = GameController(
+      fen: '7k/P7/8/8/8/8/7p/K7 w - - 0 1',
+      timePerSide: const Duration(seconds: 10),
+    );
+    addTearDown(game.dispose);
+    await tester.pumpWidget(MaterialApp(home: ChessBoard3D(controller: game)));
+    await tester.pumpAndSettle();
+    game.start();
+    await tester.tap(square('a7'));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(square('a8'));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Promote pawn'), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pumpAndSettle();
+    expect(find.text('Promote pawn'), findsNothing);
+    expect(game.result?.whiteWon, isFalse);
+    expect(game.pieceAt('a7')?.type, PieceType.pawn);
+    expect(game.pieceAt('a8'), isNull);
+  });
+
+  group('game result', () {
+    final opponent = PlayerData.friends.first;
+
+    Future<void> openGame(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => GameScreen(opponent: opponent),
+                ),
+              ),
+              child: const Text('Open game'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open game'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 2));
+    }
+
+    Future<void> playFoolsMate(WidgetTester tester) async {
+      for (final name in ['f2', 'f3', 'e7', 'e5', 'g2', 'g4', 'd8', 'h4']) {
+        await tester.tap(square(name));
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+    }
+
+    testWidgets('appears after checkmate, and Rematch starts a new game', (
+      tester,
+    ) async {
+      await openGame(tester);
+      await playFoolsMate(tester);
+      expect(find.text('Rematch'), findsNothing);
+
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 2));
+      expect(find.text('${opponent.name} wins'), findsOneWidget);
+      expect(find.text('by checkmate'), findsOneWidget);
+
+      await tester.tap(find.text('Rematch'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('Rematch'), findsNothing);
+      expect(pieceOn('h4'), findsNothing);
+      expect(glyphOn(tester, 'd8').type, PieceType.queen);
+      expect(find.byType(CheckPulse), findsNothing);
+
+      await playFoolsMate(tester);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 2));
+      expect(find.text('by checkmate'), findsOneWidget);
+    });
+
+    testWidgets('appears on timeout, and Home leaves the game', (tester) async {
+      await openGame(tester);
+      await tester.pump(const Duration(seconds: 300));
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pump(const Duration(seconds: 2));
+      expect(find.text('on time'), findsOneWidget);
+      expect(find.text('0:00'), findsOneWidget);
+
+      await tester.tap(find.text('Home'));
+      await tester.pumpAndSettle();
+      expect(find.byType(GameScreen), findsNothing);
+      expect(find.text('Open game'), findsOneWidget);
+    });
+  });
 }
